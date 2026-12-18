@@ -4,6 +4,9 @@ import com.experis.demo.apx.exception.AccountNotFoundException;
 import com.experis.demo.apx.exception.ApxBusinessException;
 import com.experis.demo.aso.dto.ErrorResponse;
 import com.experis.demo.aso.dto.FieldErrorDetail;
+import com.experis.demo.lrba.exception.BatchExecutionException;
+import com.experis.demo.lrba.exception.InvalidBatchInputException;
+import com.experis.demo.lrba.exception.JobExecutionNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.time.OffsetDateTime;
@@ -212,6 +215,30 @@ public class GlobalExceptionHandler {
 			HttpServletRequest request
 	) {
 		return buildError(ErrorCode.APX_DATA_INTEGRITY_ERROR, null, request, List.of(), ex);
+	}
+
+	@ExceptionHandler(JobExecutionNotFoundException.class)
+	public ResponseEntity<ErrorResponse> handleJobExecutionNotFound(
+			JobExecutionNotFoundException ex,
+			HttpServletRequest request
+	) {
+		return buildError(ErrorCode.LRBA_JOB_EXECUTION_NOT_FOUND, ex.getMessage(), request, List.of(), ex);
+	}
+
+	@ExceptionHandler(InvalidBatchInputException.class)
+	public ResponseEntity<ErrorResponse> handleInvalidBatchInput(
+			InvalidBatchInputException ex,
+			HttpServletRequest request
+	) {
+		return buildError(ErrorCode.LRBA_INVALID_BATCH_INPUT, ex.getMessage(), request, List.of(), ex);
+	}
+
+	@ExceptionHandler(BatchExecutionException.class)
+	public ResponseEntity<ErrorResponse> handleBatchExecutionError(
+			BatchExecutionException ex,
+			HttpServletRequest request
+	) {
+		return buildError(ErrorCode.LRBA_JOB_EXECUTION_ERROR, null, request, List.of(), ex);
 	}
 
 	@ExceptionHandler(Exception.class)

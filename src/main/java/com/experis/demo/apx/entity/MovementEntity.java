@@ -23,7 +23,8 @@ import java.time.OffsetDateTime;
 		indexes = {
 				@Index(name = "idx_movements_account_number", columnList = "account_number"),
 				@Index(name = "idx_movements_created_at", columnList = "created_at"),
-				@Index(name = "idx_movements_status", columnList = "status")
+				@Index(name = "idx_movements_status", columnList = "status"),
+				@Index(name = "idx_movements_reference", columnList = "reference")
 		}
 )
 public class MovementEntity {

@@ -15,9 +15,9 @@ public class OpenApiConfig {
 	public OpenAPI corebankAsoOpenApi() {
 		return new OpenAPI()
 				.info(new Info()
-						.title("Corebank Simulator - Capa ASO / APX")
+						.title("Corebank Simulator - Capa ASO / APX / LRBA")
 						.version("1.0.0")
-						.description("Contrato REST de la Capa ASO respaldado por la lógica de negocio y persistencia de la Capa APX para cuentas, saldos y movimientos bancarios.")
+						.description("API Corebank: Contrato REST (Capa ASO), lógica de negocio y persistencia (Capa APX) y Job de conciliación por chunks (Capa LRBA Batch).")
 						.contact(new Contact()
 								.name("Corebank Architecture Team")
 								.email("corebank-aso@experis.demo")))

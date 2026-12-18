@@ -63,6 +63,18 @@ public enum ErrorCode {
 	APX_DATA_INTEGRITY_ERROR(
 			HttpStatus.CONFLICT,
 			"La operación incumple una restricción de integridad de datos"
+	),
+	LRBA_JOB_EXECUTION_NOT_FOUND(
+			HttpStatus.NOT_FOUND,
+			"No se encontró la ejecución del Job Batch solicitada"
+	),
+	LRBA_INVALID_BATCH_INPUT(
+			HttpStatus.BAD_REQUEST,
+			"El fichero CSV de entrada para la conciliación no existe o no es legible"
+	),
+	LRBA_JOB_EXECUTION_ERROR(
+			HttpStatus.INTERNAL_SERVER_ERROR,
+			"Error al ejecutar el Job de conciliación en la Capa LRBA"
 	);
 
 	private final HttpStatus httpStatus;

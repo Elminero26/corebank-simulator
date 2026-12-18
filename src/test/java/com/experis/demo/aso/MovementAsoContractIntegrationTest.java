@@ -208,12 +208,14 @@ class MovementAsoContractIntegrationTest {
 	void shouldExposeOpenApiContractWithMovementsAndAccountsEndpoints() throws Exception {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.info.title").value("Corebank Simulator - Capa ASO / APX"))
+				.andExpect(jsonPath("$.info.title").value("Corebank Simulator - Capa ASO / APX / LRBA"))
 				.andExpect(jsonPath("$.paths['/api/v1/movements'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/movements'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/movements/{movementId}'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/accounts'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/accounts/{accountNumber}'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/batch/reconciliation/run'].post").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/batch/reconciliation/{jobExecutionId}'].get").exists())
 				.andExpect(jsonPath("$.components.schemas.CreateMovementRequest.required", containsInAnyOrder(
 						"accountNumber",
 						"movementType",

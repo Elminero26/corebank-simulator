@@ -20,4 +20,6 @@ public interface MovementRepository extends JpaRepository<MovementEntity, String
 	@Query("SELECT m FROM MovementEntity m JOIN FETCH m.account WHERE m.movementId = :movementId")
 	Optional<MovementEntity> findByMovementIdWithAccount(@Param("movementId") String movementId);
 
+	boolean existsByReference(String reference);
+
 }
