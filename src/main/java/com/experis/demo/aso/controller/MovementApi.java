@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -32,6 +33,73 @@ import org.springframework.web.bind.annotation.RequestParam;
 )
 @RequestMapping(path = "/api/v1/movements", produces = MediaType.APPLICATION_JSON_VALUE)
 public interface MovementApi {
+
+	String EXAMPLE_400_VALIDATION = """
+			{
+			  "code": "ASO_VALIDATION_ERROR",
+			  "message": "La solicitud contiene campos obligatorios ausentes o con formato inválido",
+			  "status": 400,
+			  "error": "Bad Request",
+			  "timestamp": "2026-12-18T10:20:00Z",
+			  "path": "/api/v1/movements",
+			  "traceId": "trc-8f3c2d9a41b0",
+			  "errors": [
+			    { "field": "amount", "message": "El importe es obligatorio", "rejectedValue": null }
+			  ]
+			}
+			""";
+
+	String EXAMPLE_404_ACCOUNT = """
+			{
+			  "code": "APX_ACCOUNT_NOT_FOUND",
+			  "message": "No se encontró la cuenta bancaria: ES0000000000000000000000",
+			  "status": 404,
+			  "error": "Not Found",
+			  "timestamp": "2026-12-18T10:20:00Z",
+			  "path": "/api/v1/movements",
+			  "traceId": "trc-9a1b2c3d4e5f",
+			  "errors": []
+			}
+			""";
+
+	String EXAMPLE_404_MOVEMENT = """
+			{
+			  "code": "ASO_MOVEMENT_NOT_FOUND",
+			  "message": "No se encontró el movimiento con identificador: MOV-8f3c2d9a-41b0-4b88-9c6d-1f4e5a6b7c8d",
+			  "status": 404,
+			  "error": "Not Found",
+			  "timestamp": "2026-12-18T10:20:00Z",
+			  "path": "/api/v1/movements/MOV-8f3c2d9a-41b0-4b88-9c6d-1f4e5a6b7c8d",
+			  "traceId": "trc-7c6d5e4f3a2b",
+			  "errors": []
+			}
+			""";
+
+	String EXAMPLE_422_FUNDS = """
+			{
+			  "code": "APX_INSUFFICIENT_FUNDS",
+			  "message": "Fondos insuficientes en la cuenta ES7921000813610123456789: saldo disponible 50.00 EUR, importe solicitado 200.00 EUR",
+			  "status": 422,
+			  "error": "Unprocessable Content",
+			  "timestamp": "2026-12-18T10:20:00Z",
+			  "path": "/api/v1/movements",
+			  "traceId": "trc-1a2b3c4d5e6f",
+			  "errors": []
+			}
+			""";
+
+	String EXAMPLE_500_INTERNAL = """
+			{
+			  "code": "ASO_INTERNAL_ERROR",
+			  "message": "Error interno al procesar la solicitud en la Capa ASO/APX",
+			  "status": 500,
+			  "error": "Internal Server Error",
+			  "timestamp": "2026-12-18T10:20:00Z",
+			  "path": "/api/v1/movements",
+			  "traceId": "trc-f0e1d2c3b4a5",
+			  "errors": []
+			}
+			""";
 
 	@Operation(
 			summary = "Registrar un nuevo movimiento",
@@ -56,7 +124,8 @@ public interface MovementApi {
 					description = "Error de validación en campos obligatorios o formato del payload",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = ErrorResponse.class)
+							schema = @Schema(implementation = ErrorResponse.class),
+							examples = @ExampleObject(name = "ValidationError", value = EXAMPLE_400_VALIDATION)
 					)
 			),
 			@ApiResponse(
@@ -64,7 +133,8 @@ public interface MovementApi {
 					description = "Cuenta bancaria no encontrada",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = ErrorResponse.class)
+							schema = @Schema(implementation = ErrorResponse.class),
+							examples = @ExampleObject(name = "AccountNotFound", value = EXAMPLE_404_ACCOUNT)
 					)
 			),
 			@ApiResponse(
@@ -72,7 +142,8 @@ public interface MovementApi {
 					description = "Regla de negocio incumplida en Capa APX (fondos insuficientes, cuenta inactiva o divisa incompatible)",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = ErrorResponse.class)
+							schema = @Schema(implementation = ErrorResponse.class),
+							examples = @ExampleObject(name = "InsufficientFunds", value = EXAMPLE_422_FUNDS)
 					)
 			),
 			@ApiResponse(
@@ -80,7 +151,8 @@ public interface MovementApi {
 					description = "Error interno en la Capa ASO/APX",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = ErrorResponse.class)
+							schema = @Schema(implementation = ErrorResponse.class),
+							examples = @ExampleObject(name = "InternalError", value = EXAMPLE_500_INTERNAL)
 					)
 			)
 	})
@@ -105,15 +177,17 @@ public interface MovementApi {
 					description = "Parámetros de consulta inválidos",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = ErrorResponse.class)
+							schema = @Schema(implementation = ErrorResponse.class),
+							examples = @ExampleObject(name = "InvalidQueryParam", value = EXAMPLE_400_VALIDATION)
 					)
 			),
 			@ApiResponse(
 					responseCode = "500",
-					description = "Error interno en la Capa ASO",
+					description = "Error interno en la Capa ASO/APX",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = ErrorResponse.class)
+							schema = @Schema(implementation = ErrorResponse.class),
+							examples = @ExampleObject(name = "InternalError", value = EXAMPLE_500_INTERNAL)
 					)
 			)
 	})
@@ -157,7 +231,8 @@ public interface MovementApi {
 					description = "Identificador de movimiento inválido",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = ErrorResponse.class)
+							schema = @Schema(implementation = ErrorResponse.class),
+							examples = @ExampleObject(name = "InvalidMovementId", value = EXAMPLE_400_VALIDATION)
 					)
 			),
 			@ApiResponse(
@@ -165,15 +240,17 @@ public interface MovementApi {
 					description = "Movimiento no encontrado",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = ErrorResponse.class)
+							schema = @Schema(implementation = ErrorResponse.class),
+							examples = @ExampleObject(name = "MovementNotFound", value = EXAMPLE_404_MOVEMENT)
 					)
 			),
 			@ApiResponse(
 					responseCode = "500",
-					description = "Error interno en la Capa ASO",
+					description = "Error interno en la Capa ASO/APX",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = ErrorResponse.class)
+							schema = @Schema(implementation = ErrorResponse.class),
+							examples = @ExampleObject(name = "InternalError", value = EXAMPLE_500_INTERNAL)
 					)
 			)
 	})

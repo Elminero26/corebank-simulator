@@ -1,15 +1,17 @@
 package com.experis.demo.apx.exception;
 
+import com.experis.demo.aso.exception.ErrorCode;
+
 public abstract class ApxBusinessException extends RuntimeException {
 
-	private final String errorCode;
+	private final ErrorCode errorCode;
 
-	protected ApxBusinessException(String errorCode, String message) {
+	protected ApxBusinessException(ErrorCode errorCode, String message) {
 		super(message);
 		this.errorCode = errorCode;
 	}
 
-	public String getErrorCode() {
+	public ErrorCode getErrorCode() {
 		return errorCode;
 	}
 

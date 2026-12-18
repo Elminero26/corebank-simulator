@@ -1,5 +1,6 @@
 package com.experis.demo.apx.exception;
 
+import com.experis.demo.aso.exception.ErrorCode;
 import java.math.BigDecimal;
 
 public class InsufficientFundsException extends ApxBusinessException {
@@ -11,7 +12,7 @@ public class InsufficientFundsException extends ApxBusinessException {
 			String currency
 	) {
 		super(
-				"APX_INSUFFICIENT_FUNDS",
+				ErrorCode.APX_INSUFFICIENT_FUNDS,
 				"Fondos insuficientes en la cuenta " + accountNumber
 						+ ": saldo disponible " + availableBalance + " " + currency
 						+ ", importe solicitado " + requestedAmount + " " + currency
