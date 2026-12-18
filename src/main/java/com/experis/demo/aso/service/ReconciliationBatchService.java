@@ -9,4 +9,6 @@ public interface ReconciliationBatchService {
 
 	ReconciliationJobDetailResponse getExecutionDetail(Long jobExecutionId);
 
+	String getErrorReportCsv(Long jobExecutionId);
+
 }

@@ -11,15 +11,18 @@ import com.experis.demo.aso.dto.CreateMovementRequest;
 import com.experis.demo.aso.dto.MovementStatus;
 import com.experis.demo.lrba.entity.ReconciliationRecordEntity;
 import com.experis.demo.lrba.entity.ReconciliationStatus;
+import com.experis.demo.lrba.model.ErrorReportEntry;
 import com.experis.demo.lrba.model.ReconciliationCsvRow;
 import com.experis.demo.lrba.model.ReconciliationItem;
 import com.experis.demo.lrba.repository.ReconciliationRecordRepository;
+import com.experis.demo.lrba.skip.ReconciliationIncidentCollector;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -36,19 +39,22 @@ public class ReconciliationItemWriter implements ItemWriter<ReconciliationItem> 
 	private final MovementRepository movementRepository;
 	private final ReconciliationRecordRepository reconciliationRecordRepository;
 	private final BalanceCalculator balanceCalculator;
+	private final ReconciliationIncidentCollector incidentCollector;
 
 	public ReconciliationItemWriter(
 			Long jobExecutionId,
 			AccountRepository accountRepository,
 			MovementRepository movementRepository,
 			ReconciliationRecordRepository reconciliationRecordRepository,
-			BalanceCalculator balanceCalculator
+			BalanceCalculator balanceCalculator,
+			ReconciliationIncidentCollector incidentCollector
 	) {
 		this.jobExecutionId = jobExecutionId;
 		this.accountRepository = accountRepository;
 		this.movementRepository = movementRepository;
 		this.reconciliationRecordRepository = reconciliationRecordRepository;
 		this.balanceCalculator = balanceCalculator;
+		this.incidentCollector = incidentCollector;
 	}
 
 	@Override
@@ -83,36 +89,24 @@ public class ReconciliationItemWriter implements ItemWriter<ReconciliationItem> 
 
 		Optional<AccountEntity> accountOpt = accountRepository.findByAccountNumberForUpdate(request.accountNumber());
 		if (accountOpt.isEmpty()) {
-			return buildAuditRecord(
-					item,
-					ReconciliationStatus.REJECTED,
-					null,
-					"No se encontró la cuenta bancaria: " + request.accountNumber(),
-					now
-			);
+			String reason = "No se encontró la cuenta bancaria: " + request.accountNumber();
+			recordBusinessIncident(item, "APX_ACCOUNT_NOT_FOUND", reason, now);
+			return buildAuditRecord(item, ReconciliationStatus.REJECTED, null, reason, now);
 		}
 
 		AccountEntity account = accountOpt.get();
 		if (account.getStatus() != AccountStatus.ACTIVE) {
-			return buildAuditRecord(
-					item,
-					ReconciliationStatus.REJECTED,
-					null,
-					"La cuenta " + account.getAccountNumber() + " no permite operaciones porque su estado es "
-							+ account.getStatus(),
-					now
-			);
+			String reason = "La cuenta " + account.getAccountNumber()
+					+ " no permite operaciones porque su estado es " + account.getStatus();
+			recordBusinessIncident(item, "APX_ACCOUNT_INACTIVE", reason, now);
+			return buildAuditRecord(item, ReconciliationStatus.REJECTED, null, reason, now);
 		}
 
 		if (!account.getCurrency().equals(request.currency())) {
-			return buildAuditRecord(
-					item,
-					ReconciliationStatus.REJECTED,
-					null,
-					"La divisa del movimiento (" + request.currency() + ") no coincide con la divisa de la cuenta ("
-							+ account.getCurrency() + ")",
-					now
-			);
+			String reason = "La divisa del movimiento (" + request.currency()
+					+ ") no coincide con la divisa de la cuenta (" + account.getCurrency() + ")";
+			recordBusinessIncident(item, "APX_CURRENCY_MISMATCH", reason, now);
+			return buildAuditRecord(item, ReconciliationStatus.REJECTED, null, reason, now);
 		}
 
 		BigDecimal newBalance;
@@ -120,6 +114,7 @@ public class ReconciliationItemWriter implements ItemWriter<ReconciliationItem> 
 			newBalance = balanceCalculator.calculateNewBalance(account, request.movementType(), request.amount());
 		}
 		catch (InsufficientFundsException ex) {
+			recordBusinessIncident(item, "APX_INSUFFICIENT_FUNDS", ex.getMessage(), now);
 			return buildAuditRecord(item, ReconciliationStatus.REJECTED, null, ex.getMessage(), now);
 		}
 
@@ -153,6 +148,26 @@ public class ReconciliationItemWriter implements ItemWriter<ReconciliationItem> 
 		);
 	}
 
+	private void recordBusinessIncident(
+			ReconciliationItem item,
+			String errorType,
+			String reason,
+			OffsetDateTime timestamp
+	) {
+		ReconciliationCsvRow row = item.row();
+		incidentCollector.add(new ErrorReportEntry(
+				jobExecutionId,
+				"BUSINESS_REJECTED",
+				null,
+				row.reference(),
+				row.accountNumber(),
+				formatRawRow(row),
+				errorType,
+				reason,
+				timestamp
+		));
+	}
+
 	private ReconciliationRecordEntity buildAuditRecord(
 			ReconciliationItem item,
 			ReconciliationStatus status,
@@ -173,6 +188,24 @@ public class ReconciliationItemWriter implements ItemWriter<ReconciliationItem> 
 				truncate(reason, 255),
 				timestamp
 		);
+	}
+
+	private String formatRawRow(ReconciliationCsvRow row) {
+		return String.join(",",
+				safe(row.reference()),
+				safe(row.accountNumber()),
+				safe(row.movementType()),
+				safe(row.amount()),
+				safe(row.currency()),
+				safe(row.operationDate()),
+				safe(row.valueDate()),
+				safe(row.concept()),
+				safe(row.channel())
+		);
+	}
+
+	private String safe(String value) {
+		return Objects.toString(value, "");
 	}
 
 	private String truncate(String value, int maxLength) {

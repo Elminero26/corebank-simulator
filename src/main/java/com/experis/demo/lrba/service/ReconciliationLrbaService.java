@@ -33,6 +33,7 @@ public class ReconciliationLrbaService implements ReconciliationBatchService {
 	private final JobRepository jobRepository;
 	private final Job reconciliationJob;
 	private final ReconciliationRecordRepository reconciliationRecordRepository;
+	private final ErrorReportService errorReportService;
 	private final ResourceLoader resourceLoader;
 	private final String defaultInputResource;
 
@@ -41,6 +42,7 @@ public class ReconciliationLrbaService implements ReconciliationBatchService {
 			JobRepository jobRepository,
 			@Qualifier("reconciliationJob") Job reconciliationJob,
 			ReconciliationRecordRepository reconciliationRecordRepository,
+			ErrorReportService errorReportService,
 			ResourceLoader resourceLoader,
 			@Value("${corebank.batch.reconciliation.default-input:classpath:batch/reconciliation-sample.csv}")
 			String defaultInputResource
@@ -49,6 +51,7 @@ public class ReconciliationLrbaService implements ReconciliationBatchService {
 		this.jobRepository = jobRepository;
 		this.reconciliationJob = reconciliationJob;
 		this.reconciliationRecordRepository = reconciliationRecordRepository;
+		this.errorReportService = errorReportService;
 		this.resourceLoader = resourceLoader;
 		this.defaultInputResource = defaultInputResource;
 	}
@@ -98,15 +101,28 @@ public class ReconciliationLrbaService implements ReconciliationBatchService {
 		return new ReconciliationJobDetailResponse(summary, records);
 	}
 
+	@Override
+	public String getErrorReportCsv(Long jobExecutionId) {
+		if (jobRepository.getJobExecution(jobExecutionId) == null) {
+			throw new JobExecutionNotFoundException(jobExecutionId);
+		}
+		return errorReportService.readExecutionReport(jobExecutionId);
+	}
+
 	private ReconciliationJobResponse toSummary(JobExecution execution, String inputResource) {
 		Long executionId = execution.getId();
 		long readCount = execution.getStepExecutions().stream().mapToLong(StepExecution::getReadCount).sum();
 		long writeCount = execution.getStepExecutions().stream().mapToLong(StepExecution::getWriteCount).sum();
+		long skipCount = execution.getStepExecutions().stream().mapToLong(StepExecution::getSkipCount).sum();
 		long commitCount = execution.getStepExecutions().stream().mapToLong(StepExecution::getCommitCount).sum();
 
 		long conciled = reconciliationRecordRepository.countByJobExecutionIdAndStatus(executionId, ReconciliationStatus.CONCILED);
 		long duplicates = reconciliationRecordRepository.countByJobExecutionIdAndStatus(executionId, ReconciliationStatus.DUPLICATE);
 		long rejected = reconciliationRecordRepository.countByJobExecutionIdAndStatus(executionId, ReconciliationStatus.REJECTED);
+
+		String reportPath = errorReportService.hasExecutionReport(executionId)
+				? errorReportService.getExecutionReportPath(executionId).toString()
+				: null;
 
 		return new ReconciliationJobResponse(
 				executionId,
@@ -115,10 +131,12 @@ public class ReconciliationLrbaService implements ReconciliationBatchService {
 				inputResource,
 				readCount,
 				writeCount,
+				skipCount,
 				commitCount,
 				conciled,
 				duplicates,
 				rejected,
+				reportPath,
 				execution.getStartTime(),
 				execution.getEndTime()
 		);

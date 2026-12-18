@@ -3,6 +3,7 @@ package com.experis.demo.lrba.processor;
 import com.experis.demo.apx.repository.MovementRepository;
 import com.experis.demo.aso.dto.CreateMovementRequest;
 import com.experis.demo.aso.dto.MovementType;
+import com.experis.demo.lrba.exception.CorruptRecordException;
 import com.experis.demo.lrba.model.ReconciliationCsvRow;
 import com.experis.demo.lrba.model.ReconciliationItem;
 import java.math.BigDecimal;
@@ -29,11 +30,10 @@ public class ReconciliationItemProcessor implements ItemProcessor<Reconciliation
 	@Override
 	public ReconciliationItem process(ReconciliationCsvRow rawRow) {
 		ReconciliationCsvRow row = trimRow(rawRow);
-
 		BigDecimal parsedAmount = tryParseAmount(row.amount());
 
 		if (isBlank(row.reference())) {
-			return ReconciliationItem.rejected(row, parsedAmount, "La referencia es obligatoria para conciliación Batch");
+			throw new CorruptRecordException(row, "La referencia es obligatoria para conciliación Batch");
 		}
 		if (!seenReferencesInFile.add(row.reference())) {
 			return ReconciliationItem.duplicate(row, parsedAmount, "Referencia duplicada dentro del mismo fichero CSV");
@@ -43,7 +43,7 @@ public class ReconciliationItemProcessor implements ItemProcessor<Reconciliation
 		}
 
 		if (isBlank(row.accountNumber()) || !ACCOUNT_PATTERN.matcher(row.accountNumber()).matches()) {
-			return ReconciliationItem.rejected(row, parsedAmount, "Número de cuenta inválido o ausente");
+			throw new CorruptRecordException(row, "Número de cuenta inválido o ausente: '" + row.accountNumber() + "'");
 		}
 
 		MovementType movementType;
@@ -51,33 +51,45 @@ public class ReconciliationItemProcessor implements ItemProcessor<Reconciliation
 			movementType = MovementType.valueOf(row.movementType());
 		}
 		catch (IllegalArgumentException | NullPointerException ex) {
-			return ReconciliationItem.rejected(row, parsedAmount, "Tipo de movimiento inválido (permitidos: DEBIT, CREDIT)");
+			throw new CorruptRecordException(
+					row,
+					"Tipo de movimiento inválido: '" + row.movementType() + "' (permitidos: DEBIT, CREDIT)"
+			);
 		}
 
 		if (parsedAmount == null || parsedAmount.compareTo(MIN_AMOUNT) < 0 || parsedAmount.scale() > 2) {
-			return ReconciliationItem.rejected(row, parsedAmount, "Importe inválido (debe ser >= 0.01 y máximo 2 decimales)");
+			throw new CorruptRecordException(
+					row,
+					"Importe inválido: '" + row.amount() + "' (debe ser numérico >= 0.01 y máximo 2 decimales)"
+			);
 		}
 
 		if (isBlank(row.currency()) || !CURRENCY_PATTERN.matcher(row.currency()).matches()) {
-			return ReconciliationItem.rejected(row, parsedAmount, "Divisa inválida (formato ISO 4217 de 3 letras)");
+			throw new CorruptRecordException(row, "Divisa inválida: '" + row.currency() + "' (formato ISO 4217 de 3 letras)");
 		}
 
 		LocalDate operationDate = tryParseDate(row.operationDate());
 		if (operationDate == null) {
-			return ReconciliationItem.rejected(row, parsedAmount, "Fecha de operación inválida (formato yyyy-MM-dd)");
+			throw new CorruptRecordException(
+					row,
+					"Fecha de operación inválida: '" + row.operationDate() + "' (formato yyyy-MM-dd)"
+			);
 		}
 
 		LocalDate valueDate = isBlank(row.valueDate()) ? operationDate : tryParseDate(row.valueDate());
 		if (valueDate == null) {
-			return ReconciliationItem.rejected(row, parsedAmount, "Fecha valor inválida (formato yyyy-MM-dd)");
+			throw new CorruptRecordException(
+					row,
+					"Fecha valor inválida: '" + row.valueDate() + "' (formato yyyy-MM-dd)"
+			);
 		}
 
 		if (isBlank(row.concept()) || row.concept().length() > 140) {
-			return ReconciliationItem.rejected(row, parsedAmount, "Concepto obligatorio (máximo 140 caracteres)");
+			throw new CorruptRecordException(row, "Concepto obligatorio (máximo 140 caracteres)");
 		}
 
 		if (isBlank(row.channel()) || row.channel().length() > 30) {
-			return ReconciliationItem.rejected(row, parsedAmount, "Canal obligatorio (máximo 30 caracteres)");
+			throw new CorruptRecordException(row, "Canal obligatorio (máximo 30 caracteres)");
 		}
 
 		CreateMovementRequest request = new CreateMovementRequest(

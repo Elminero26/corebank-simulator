@@ -68,6 +68,10 @@ public enum ErrorCode {
 			HttpStatus.NOT_FOUND,
 			"No se encontró la ejecución del Job Batch solicitada"
 	),
+	LRBA_ERROR_REPORT_NOT_FOUND(
+			HttpStatus.NOT_FOUND,
+			"No se encontró el archivo error_report.csv para la ejecución solicitada"
+	),
 	LRBA_INVALID_BATCH_INPUT(
 			HttpStatus.BAD_REQUEST,
 			"El fichero CSV de entrada para la conciliación no existe o no es legible"

@@ -1,11 +1,13 @@
 package com.experis.demo.lrba.processor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import com.experis.demo.apx.repository.MovementRepository;
 import com.experis.demo.aso.dto.MovementType;
 import com.experis.demo.lrba.entity.ReconciliationStatus;
+import com.experis.demo.lrba.exception.CorruptRecordException;
 import com.experis.demo.lrba.model.ReconciliationCsvRow;
 import com.experis.demo.lrba.model.ReconciliationItem;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,7 +102,7 @@ class ReconciliationItemProcessorTest {
 	}
 
 	@Test
-	void shouldRejectRowWithMissingReferenceOrInvalidFields() {
+	void shouldThrowCorruptRecordExceptionWhenReferenceOrFormatIsInvalid() {
 		ReconciliationCsvRow missingRef = new ReconciliationCsvRow(
 				" ",
 				"ES9121000418450200051332",
@@ -112,24 +114,25 @@ class ReconciliationItemProcessorTest {
 				"Sin ref",
 				"BATCH_CSV"
 		);
-		ReconciliationItem item1 = processor.process(missingRef);
-		assertThat(item1.preStatus()).isEqualTo(ReconciliationStatus.REJECTED);
+		assertThatThrownBy(() -> processor.process(missingRef))
+				.isInstanceOf(CorruptRecordException.class)
+				.hasMessageContaining("referencia");
 
 		when(movementRepository.existsByReference("REF-BAD-AMT")).thenReturn(false);
-		ReconciliationCsvRow negativeAmount = new ReconciliationCsvRow(
+		ReconciliationCsvRow invalidAmount = new ReconciliationCsvRow(
 				"REF-BAD-AMT",
 				"ES9121000418450200051332",
 				"DEBIT",
-				"-10.00",
+				"NO_NUMERICO",
 				"EUR",
 				"2026-12-18",
 				"2026-12-18",
-				"Negativo",
+				"Importe corrupto",
 				"BATCH_CSV"
 		);
-		ReconciliationItem item2 = processor.process(negativeAmount);
-		assertThat(item2.preStatus()).isEqualTo(ReconciliationStatus.REJECTED);
-		assertThat(item2.reason()).contains("Importe inválido");
+		assertThatThrownBy(() -> processor.process(invalidAmount))
+				.isInstanceOf(CorruptRecordException.class)
+				.hasMessageContaining("Importe inválido");
 	}
 
 }

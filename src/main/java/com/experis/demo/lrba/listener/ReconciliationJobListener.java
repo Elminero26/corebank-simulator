@@ -37,11 +37,13 @@ public class ReconciliationJobListener implements JobExecutionListener {
 
 		long readCount = jobExecution.getStepExecutions().stream().mapToLong(StepExecution::getReadCount).sum();
 		long commitCount = jobExecution.getStepExecutions().stream().mapToLong(StepExecution::getCommitCount).sum();
+		long skipCount = jobExecution.getStepExecutions().stream().mapToLong(StepExecution::getSkipCount).sum();
 
-		log.info("LRBA Batch finalizado: jobExecutionId={} status={} read={} commits={} conciled={} duplicates={} rejected={}",
+		log.info("LRBA Batch finalizado: jobExecutionId={} status={} read={} skips={} commits={} conciled={} duplicates={} rejected={}",
 				executionId,
 				jobExecution.getStatus(),
 				readCount,
+				skipCount,
 				commitCount,
 				conciled,
 				duplicates,

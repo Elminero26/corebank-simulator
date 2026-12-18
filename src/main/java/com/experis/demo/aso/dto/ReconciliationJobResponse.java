@@ -18,11 +18,14 @@ public record ReconciliationJobResponse(
 		@Schema(description = "Recurso CSV procesado", example = "classpath:batch/reconciliation-sample.csv")
 		String inputResource,
 
-		@Schema(description = "Número total de filas leídas del CSV", example = "12")
+		@Schema(description = "Número de filas leídas válidamente por el Reader", example = "13")
 		long readCount,
 
-		@Schema(description = "Número total de filas escritas en el paso", example = "12")
+		@Schema(description = "Número de filas escritas en el paso", example = "12")
 		long writeCount,
+
+		@Schema(description = "Número de registros corruptos saltados por la SkipPolicy (READ + PROCESS)", example = "2")
+		long skipCount,
 
 		@Schema(description = "Número de commits de chunks realizados", example = "3")
 		long commitCount,
@@ -33,8 +36,11 @@ public record ReconciliationJobResponse(
 		@Schema(description = "Filas descartadas por duplicidad (CSV o BBDD)", example = "1")
 		long duplicateCount,
 
-		@Schema(description = "Filas rechazadas por formato o reglas de negocio APX", example = "4")
+		@Schema(description = "Filas rechazadas (corruptas saltadas + reglas de negocio APX)", example = "6")
 		long rejectedCount,
+
+		@Schema(description = "Ruta en disco del informe de incidencias error_report.csv generado", example = "target/batch-reports/error_report.csv")
+		String errorReportPath,
 
 		@Schema(description = "Fecha/hora de inicio del Job", example = "2026-12-18T12:15:00")
 		LocalDateTime startedAt,

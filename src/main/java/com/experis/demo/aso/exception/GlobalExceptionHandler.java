@@ -5,6 +5,7 @@ import com.experis.demo.apx.exception.ApxBusinessException;
 import com.experis.demo.aso.dto.ErrorResponse;
 import com.experis.demo.aso.dto.FieldErrorDetail;
 import com.experis.demo.lrba.exception.BatchExecutionException;
+import com.experis.demo.lrba.exception.ErrorReportNotFoundException;
 import com.experis.demo.lrba.exception.InvalidBatchInputException;
 import com.experis.demo.lrba.exception.JobExecutionNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -223,6 +224,14 @@ public class GlobalExceptionHandler {
 			HttpServletRequest request
 	) {
 		return buildError(ErrorCode.LRBA_JOB_EXECUTION_NOT_FOUND, ex.getMessage(), request, List.of(), ex);
+	}
+
+	@ExceptionHandler(ErrorReportNotFoundException.class)
+	public ResponseEntity<ErrorResponse> handleErrorReportNotFound(
+			ErrorReportNotFoundException ex,
+			HttpServletRequest request
+	) {
+		return buildError(ErrorCode.LRBA_ERROR_REPORT_NOT_FOUND, ex.getMessage(), request, List.of(), ex);
 	}
 
 	@ExceptionHandler(InvalidBatchInputException.class)

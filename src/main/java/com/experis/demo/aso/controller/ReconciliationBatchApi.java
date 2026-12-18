@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Tag(
 		name = "Conciliación Batch (Capa LRBA)",
-		description = "Ejecución y consulta de auditoría del Job Spring Batch de conciliación CSV por chunks"
+		description = "Ejecución, tolerancia a fallos (SkipPolicy + error_report.csv) y consulta de auditoría del Job Spring Batch"
 )
 @RequestMapping(path = "/api/v1/batch/reconciliation", produces = MediaType.APPLICATION_JSON_VALUE)
 public interface ReconciliationBatchApi {
@@ -55,12 +55,12 @@ public interface ReconciliationBatchApi {
 
 	@Operation(
 			summary = "Lanzar Job de conciliación CSV (LRBA Batch)",
-			description = "Ejecuta el Job Spring Batch leyendo el fichero CSV indicado (o el CSV de muestra por defecto), detectando duplicados intra-CSV y contra BBDD, y escribiendo por chunks."
+			description = "Ejecuta el Job Spring Batch leyendo el CSV indicado (o el CSV de muestra por defecto), saltando registros corruptos hasta el skipLimit, detectando duplicados y generando error_report.csv."
 	)
 	@ApiResponses({
 			@ApiResponse(
 					responseCode = "200",
-					description = "Job ejecutado correctamente",
+					description = "Job ejecutado (revisar status COMPLETED/FAILED, skipCount y errorReportPath)",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
 							schema = @Schema(implementation = ReconciliationJobResponse.class)
@@ -111,6 +111,34 @@ public interface ReconciliationBatchApi {
 	})
 	@GetMapping("/{jobExecutionId}")
 	ResponseEntity<ReconciliationJobDetailResponse> getExecutionDetail(
+			@Parameter(description = "ID de ejecución del Job en Spring Batch", example = "1", required = true)
+			@PathVariable
+			@Positive(message = "El identificador de ejecución debe ser un número positivo")
+			Long jobExecutionId
+	);
+
+	@Operation(
+			summary = "Descargar informe CSV de incidencias (error_report.csv)",
+			description = "Descarga el archivo error_report.csv generado para una ejecución del Job con los registros corruptos saltados (SKIP_READ, SKIP_PROCESS) y los rechazos de negocio (BUSINESS_REJECTED)."
+	)
+	@ApiResponses({
+			@ApiResponse(
+					responseCode = "200",
+					description = "Archivo error_report.csv generado",
+					content = @Content(mediaType = "text/csv")
+			),
+			@ApiResponse(
+					responseCode = "404",
+					description = "Ejecución o informe CSV no encontrado",
+					content = @Content(
+							mediaType = MediaType.APPLICATION_JSON_VALUE,
+							schema = @Schema(implementation = ErrorResponse.class),
+							examples = @ExampleObject(name = "JobExecutionNotFound", value = EXAMPLE_404_JOB)
+					)
+			)
+	})
+	@GetMapping(path = "/{jobExecutionId}/error-report", produces = "text/csv;charset=UTF-8")
+	ResponseEntity<String> downloadErrorReport(
 			@Parameter(description = "ID de ejecución del Job en Spring Batch", example = "1", required = true)
 			@PathVariable
 			@Positive(message = "El identificador de ejecución debe ser un número positivo")
