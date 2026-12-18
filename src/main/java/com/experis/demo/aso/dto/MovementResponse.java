@@ -20,6 +20,9 @@ public record MovementResponse(
 		@Schema(description = "Importe del movimiento", example = "150.75")
 		BigDecimal amount,
 
+		@Schema(description = "Saldo resultante de la cuenta tras contabilizar el movimiento", example = "849.25")
+		BigDecimal balanceAfter,
+
 		@Schema(description = "Divisa en formato ISO 4217", example = "EUR")
 		String currency,
 
@@ -38,7 +41,7 @@ public record MovementResponse(
 		@Schema(description = "Referencia externa opcional", example = "REF-20261218-0001")
 		String reference,
 
-		@Schema(description = "Estado operativo actual del movimiento", example = "PENDING")
+		@Schema(description = "Estado operativo actual del movimiento", example = "POSTED")
 		MovementStatus status,
 
 		@Schema(description = "Fecha y hora de registro del movimiento en formato ISO-8601", example = "2026-12-18T10:15:30Z")

@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.experis.demo.apx.exception.AccountNotFoundException;
+import com.experis.demo.apx.exception.InsufficientFundsException;
 import com.experis.demo.aso.dto.CreateMovementRequest;
 import com.experis.demo.aso.dto.MovementListResponse;
 import com.experis.demo.aso.dto.MovementResponse;
@@ -46,13 +48,14 @@ class MovementControllerTest {
 				"ES9121000418450200051332",
 				MovementType.DEBIT,
 				new BigDecimal("150.75"),
+				new BigDecimal("849.25"),
 				"EUR",
 				LocalDate.of(2026, 12, 18),
 				LocalDate.of(2026, 12, 18),
 				"Pago recibo suministro eléctrico",
 				"MOBILE",
 				"REF-20261218-0001",
-				MovementStatus.PENDING,
+				MovementStatus.POSTED,
 				OffsetDateTime.of(2026, 12, 18, 10, 15, 0, 0, ZoneOffset.UTC)
 		);
 		when(movementService.createMovement(any(CreateMovementRequest.class))).thenReturn(expected);
@@ -79,8 +82,64 @@ class MovementControllerTest {
 				.andExpect(jsonPath("$.accountNumber").value("ES9121000418450200051332"))
 				.andExpect(jsonPath("$.movementType").value("DEBIT"))
 				.andExpect(jsonPath("$.amount").value(150.75))
+				.andExpect(jsonPath("$.balanceAfter").value(849.25))
 				.andExpect(jsonPath("$.currency").value("EUR"))
-				.andExpect(jsonPath("$.status").value("PENDING"));
+				.andExpect(jsonPath("$.status").value("POSTED"));
+	}
+
+	@Test
+	void createMovementShouldReturnUnprocessableWhenInsufficientFunds() throws Exception {
+		when(movementService.createMovement(any(CreateMovementRequest.class)))
+				.thenThrow(new InsufficientFundsException(
+						"ES7921000813610123456789",
+						new BigDecimal("50.00"),
+						new BigDecimal("200.00"),
+						"EUR"
+				));
+
+		String payload = """
+				{
+				  "accountNumber": "ES7921000813610123456789",
+				  "movementType": "DEBIT",
+				  "amount": 200.00,
+				  "currency": "EUR",
+				  "operationDate": "2026-12-18",
+				  "concept": "Pago superior al saldo",
+				  "channel": "MOBILE"
+				}
+				""";
+
+		mockMvc.perform(post("/api/v1/movements")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload))
+				.andExpect(status().is(422))
+				.andExpect(jsonPath("$.code").value("APX_INSUFFICIENT_FUNDS"))
+				.andExpect(jsonPath("$.status").value(422));
+	}
+
+	@Test
+	void createMovementShouldReturnNotFoundWhenAccountDoesNotExist() throws Exception {
+		when(movementService.createMovement(any(CreateMovementRequest.class)))
+				.thenThrow(new AccountNotFoundException("ES0000000000000000000000"));
+
+		String payload = """
+				{
+				  "accountNumber": "ES0000000000000000000000",
+				  "movementType": "CREDIT",
+				  "amount": 100.00,
+				  "currency": "EUR",
+				  "operationDate": "2026-12-18",
+				  "concept": "Abono cuenta inexistente",
+				  "channel": "WEB"
+				}
+				""";
+
+		mockMvc.perform(post("/api/v1/movements")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("APX_ACCOUNT_NOT_FOUND"))
+				.andExpect(jsonPath("$.status").value(404));
 	}
 
 	@Test
@@ -159,25 +218,27 @@ class MovementControllerTest {
 				"ES9121000418450200051332",
 				MovementType.CREDIT,
 				new BigDecimal("1200.00"),
+				new BigDecimal("2200.00"),
 				"EUR",
 				LocalDate.of(2026, 12, 18),
 				LocalDate.of(2026, 12, 18),
 				"Transferencia recibida",
 				"WEB",
 				null,
-				MovementStatus.PENDING,
+				MovementStatus.POSTED,
 				OffsetDateTime.of(2026, 12, 18, 10, 30, 0, 0, ZoneOffset.UTC)
 		);
-		when(movementService.listMovements("ES9121000418450200051332", MovementType.CREDIT, MovementStatus.PENDING))
+		when(movementService.listMovements("ES9121000418450200051332", MovementType.CREDIT, MovementStatus.POSTED))
 				.thenReturn(MovementListResponse.of(List.of(item)));
 
 		mockMvc.perform(get("/api/v1/movements")
 						.param("accountNumber", "ES9121000418450200051332")
 						.param("movementType", "CREDIT")
-						.param("status", "PENDING"))
+						.param("status", "POSTED"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.total").value(1))
 				.andExpect(jsonPath("$.data[0].movementId").value("MOV-0002"))
+				.andExpect(jsonPath("$.data[0].balanceAfter").value(2200.00))
 				.andExpect(jsonPath("$.data[0].movementType").value("CREDIT"));
 	}
 
@@ -206,6 +267,7 @@ class MovementControllerTest {
 				"ES9121000418450200051332",
 				MovementType.DEBIT,
 				new BigDecimal("25.50"),
+				new BigDecimal("974.50"),
 				"EUR",
 				LocalDate.of(2026, 12, 18),
 				LocalDate.of(2026, 12, 19),
@@ -220,6 +282,7 @@ class MovementControllerTest {
 		mockMvc.perform(get("/api/v1/movements/MOV-0003"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.movementId").value("MOV-0003"))
+				.andExpect(jsonPath("$.balanceAfter").value(974.50))
 				.andExpect(jsonPath("$.status").value("POSTED"));
 	}
 

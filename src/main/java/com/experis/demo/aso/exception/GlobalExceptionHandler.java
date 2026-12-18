@@ -1,5 +1,7 @@
 package com.experis.demo.aso.exception;
 
+import com.experis.demo.apx.exception.AccountNotFoundException;
+import com.experis.demo.apx.exception.ApxBusinessException;
 import com.experis.demo.aso.dto.ErrorResponse;
 import com.experis.demo.aso.dto.FieldErrorDetail;
 import jakarta.servlet.http.HttpServletRequest;
@@ -152,6 +154,39 @@ public class GlobalExceptionHandler {
 				List.of()
 		);
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+	}
+
+	@ExceptionHandler(AccountNotFoundException.class)
+	public ResponseEntity<ErrorResponse> handleAccountNotFound(
+			AccountNotFoundException ex,
+			HttpServletRequest request
+	) {
+		ErrorResponse body = new ErrorResponse(
+				"APX_ACCOUNT_NOT_FOUND",
+				ex.getMessage(),
+				HttpStatus.NOT_FOUND.value(),
+				OffsetDateTime.now(ZoneOffset.UTC),
+				request.getRequestURI(),
+				List.of()
+		);
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+	}
+
+	@ExceptionHandler(ApxBusinessException.class)
+	public ResponseEntity<ErrorResponse> handleApxBusinessException(
+			ApxBusinessException ex,
+			HttpServletRequest request
+	) {
+		HttpStatus status = HttpStatus.valueOf(422);
+		ErrorResponse body = new ErrorResponse(
+				ex.getErrorCode(),
+				ex.getMessage(),
+				status.value(),
+				OffsetDateTime.now(ZoneOffset.UTC),
+				request.getRequestURI(),
+				List.of()
+		);
+		return ResponseEntity.status(status).body(body);
 	}
 
 	@ExceptionHandler(Exception.class)

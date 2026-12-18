@@ -35,12 +35,12 @@ public interface MovementApi {
 
 	@Operation(
 			summary = "Registrar un nuevo movimiento",
-			description = "Valida los campos obligatorios del contrato ASO y registra un nuevo movimiento bancario."
+			description = "Valida el contrato ASO y ejecuta la lógica de negocio APX: verifica cuenta activa, divisa, fondos disponibles, calcula el nuevo saldo y persiste el movimiento en BBDD."
 	)
 	@ApiResponses({
 			@ApiResponse(
 					responseCode = "201",
-					description = "Movimiento registrado correctamente",
+					description = "Movimiento contabilizado y persistido correctamente",
 					headers = @Header(
 							name = "Location",
 							description = "URI del movimiento creado",
@@ -60,8 +60,24 @@ public interface MovementApi {
 					)
 			),
 			@ApiResponse(
+					responseCode = "404",
+					description = "Cuenta bancaria no encontrada",
+					content = @Content(
+							mediaType = MediaType.APPLICATION_JSON_VALUE,
+							schema = @Schema(implementation = ErrorResponse.class)
+					)
+			),
+			@ApiResponse(
+					responseCode = "422",
+					description = "Regla de negocio incumplida en Capa APX (fondos insuficientes, cuenta inactiva o divisa incompatible)",
+					content = @Content(
+							mediaType = MediaType.APPLICATION_JSON_VALUE,
+							schema = @Schema(implementation = ErrorResponse.class)
+					)
+			),
+			@ApiResponse(
 					responseCode = "500",
-					description = "Error interno en la Capa ASO",
+					description = "Error interno en la Capa ASO/APX",
 					content = @Content(
 							mediaType = MediaType.APPLICATION_JSON_VALUE,
 							schema = @Schema(implementation = ErrorResponse.class)
@@ -118,7 +134,7 @@ public interface MovementApi {
 			@RequestParam(required = false)
 			MovementType movementType,
 
-			@Parameter(description = "Filtrar por estado operativo del movimiento", example = "PENDING")
+			@Parameter(description = "Filtrar por estado operativo del movimiento", example = "POSTED")
 			@RequestParam(required = false)
 			MovementStatus status
 	);
