@@ -24,7 +24,9 @@ import java.time.OffsetDateTime;
 				@Index(name = "idx_movements_account_number", columnList = "account_number"),
 				@Index(name = "idx_movements_created_at", columnList = "created_at"),
 				@Index(name = "idx_movements_status", columnList = "status"),
-				@Index(name = "idx_movements_reference", columnList = "reference")
+				@Index(name = "idx_movements_reference", columnList = "reference"),
+				@Index(name = "idx_movements_operation_date", columnList = "operation_date"),
+				@Index(name = "idx_movements_amount", columnList = "amount")
 		}
 )
 public class MovementEntity {

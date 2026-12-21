@@ -2,6 +2,7 @@ package com.experis.demo.aso.exception;
 
 import com.experis.demo.apx.exception.AccountNotFoundException;
 import com.experis.demo.apx.exception.ApxBusinessException;
+import com.experis.demo.apx.exception.InvalidTransactionFilterException;
 import com.experis.demo.aso.dto.ErrorResponse;
 import com.experis.demo.aso.dto.FieldErrorDetail;
 import com.experis.demo.lrba.exception.BatchExecutionException;
@@ -147,6 +148,15 @@ public class GlobalExceptionHandler {
 		String detailMessage = buildTypeFormatMessage(ex.getName(), ex.getRequiredType());
 		FieldErrorDetail detail = new FieldErrorDetail(ex.getName(), detailMessage, ex.getValue());
 		return buildError(ErrorCode.ASO_INVALID_PARAMETER, null, request, List.of(detail), ex);
+	}
+
+	@ExceptionHandler(InvalidTransactionFilterException.class)
+	public ResponseEntity<ErrorResponse> handleInvalidTransactionFilter(
+			InvalidTransactionFilterException ex,
+			HttpServletRequest request
+	) {
+		FieldErrorDetail detail = new FieldErrorDetail(ex.getField(), ex.getMessage(), ex.getRejectedValue());
+		return buildError(ErrorCode.ASO_INVALID_PARAMETER, ex.getMessage(), request, List.of(detail), ex);
 	}
 
 	@ExceptionHandler(MovementNotFoundException.class)

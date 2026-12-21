@@ -15,6 +15,7 @@ import com.experis.demo.apx.exception.AccountInactiveException;
 import com.experis.demo.apx.exception.AccountNotFoundException;
 import com.experis.demo.apx.exception.CurrencyMismatchException;
 import com.experis.demo.apx.exception.InsufficientFundsException;
+import com.experis.demo.apx.exception.InvalidTransactionFilterException;
 import com.experis.demo.apx.mapper.MovementMapper;
 import com.experis.demo.apx.repository.AccountRepository;
 import com.experis.demo.apx.repository.MovementRepository;
@@ -23,6 +24,7 @@ import com.experis.demo.aso.dto.MovementListResponse;
 import com.experis.demo.aso.dto.MovementResponse;
 import com.experis.demo.aso.dto.MovementStatus;
 import com.experis.demo.aso.dto.MovementType;
+import com.experis.demo.aso.dto.PagedMovementResponse;
 import com.experis.demo.aso.exception.MovementNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,9 +39,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -336,6 +342,89 @@ class MovementApxServiceTest {
 			assertThatThrownBy(() -> service.getMovementById("MOV-MISSING"))
 					.isInstanceOf(MovementNotFoundException.class)
 					.hasMessageContaining("MOV-MISSING");
+		}
+
+	}
+
+	@Nested
+	@DisplayName("Búsqueda filtrada y paginada por cuenta (searchAccountTransactions)")
+	class SearchAccountTransactionsTests {
+
+		@ParameterizedTest(name = "Tipo válido: {0}")
+		@ValueSource(strings = { "INGRESO", "CARGO", "CREDIT", "DEBIT", "ingreso", "cargo" })
+		@SuppressWarnings("unchecked")
+		void shouldAcceptIngresoCargoCreditAndDebitTypesAndCapPageSize(String type) {
+			AccountEntity acc = account(ACCOUNT_EUR, "EUR", "500.00", AccountStatus.ACTIVE);
+			MovementEntity entity = new MovementEntity(
+					"MOV-P1", acc, MovementType.CREDIT, new BigDecimal("120.00"), new BigDecimal("620.00"),
+					"EUR", LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 10),
+					"Ingreso", "WEB", "REF-P1", MovementStatus.POSTED, OffsetDateTime.now(ZoneOffset.UTC)
+			);
+			when(accountRepository.existsById(ACCOUNT_EUR)).thenReturn(true);
+			when(movementRepository.findAll(any(Specification.class), any(Pageable.class)))
+					.thenReturn(new PageImpl<>(List.of(entity), PageRequest.of(0, 100), 1));
+
+			PagedMovementResponse response = service.searchAccountTransactions(
+					ACCOUNT_EUR,
+					LocalDate.of(2026, 12, 1),
+					LocalDate.of(2026, 12, 31),
+					type,
+					new BigDecimal("50.00"),
+					PageRequest.of(0, 500, Sort.by(Sort.Direction.DESC, "amount"))
+			);
+
+			ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+			verify(movementRepository).findAll(any(Specification.class), pageableCaptor.capture());
+			assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(MovementApxService.MAX_PAGE_SIZE);
+			assertThat(response.data()).hasSize(1);
+			assertThat(response.pagination().totalElements()).isEqualTo(1);
+			assertThat(response.pagination().first()).isTrue();
+			assertThat(response.pagination().last()).isTrue();
+		}
+
+		@Test
+		void shouldThrowAccountNotFoundWhenSearchingTransactionsOfUnknownAccount() {
+			when(accountRepository.existsById("ES0000000000000000000000")).thenReturn(false);
+
+			assertThatThrownBy(() -> service.searchAccountTransactions(
+					"ES0000000000000000000000", null, null, null, null, PageRequest.of(0, 10)))
+					.isInstanceOf(AccountNotFoundException.class);
+		}
+
+		@Test
+		void shouldThrowInvalidFilterWhenFromDateIsAfterToDate() {
+			when(accountRepository.existsById(ACCOUNT_EUR)).thenReturn(true);
+
+			assertThatThrownBy(() -> service.searchAccountTransactions(
+					ACCOUNT_EUR,
+					LocalDate.of(2026, 12, 25),
+					LocalDate.of(2026, 12, 10),
+					null,
+					null,
+					PageRequest.of(0, 10)))
+					.isInstanceOf(InvalidTransactionFilterException.class)
+					.hasMessageContaining("from");
+		}
+
+		@Test
+		void shouldThrowInvalidFilterWhenTypeOrMinAmountOrSortFieldIsInvalid() {
+			when(accountRepository.existsById(ACCOUNT_EUR)).thenReturn(true);
+
+			assertThatThrownBy(() -> service.searchAccountTransactions(
+					ACCOUNT_EUR, null, null, "TRANSFER", null, PageRequest.of(0, 10)))
+					.isInstanceOf(InvalidTransactionFilterException.class)
+					.hasMessageContaining("INGRESO");
+
+			assertThatThrownBy(() -> service.searchAccountTransactions(
+					ACCOUNT_EUR, null, null, null, new BigDecimal("0.00"), PageRequest.of(0, 10)))
+					.isInstanceOf(InvalidTransactionFilterException.class)
+					.hasMessageContaining("mayor que 0");
+
+			assertThatThrownBy(() -> service.searchAccountTransactions(
+					ACCOUNT_EUR, null, null, null, null,
+					PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "unknownField"))))
+					.isInstanceOf(InvalidTransactionFilterException.class)
+					.hasMessageContaining("unknownField");
 		}
 
 	}
