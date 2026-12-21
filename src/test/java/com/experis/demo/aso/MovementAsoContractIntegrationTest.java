@@ -236,6 +236,7 @@ class MovementAsoContractIntegrationTest {
 				.andExpect(jsonPath("$.paths['/api/v1/accounts'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/accounts/{accountNumber}'].get").exists())
 				.andExpect(jsonPath("$.paths['/v1/accounts/{id}/transactions'].get").exists())
+				.andExpect(jsonPath("$.paths['/v1/transfers'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/batch/reconciliation/run'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/batch/reconciliation/{jobExecutionId}'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/batch/reconciliation/{jobExecutionId}/error-report'].get").exists())

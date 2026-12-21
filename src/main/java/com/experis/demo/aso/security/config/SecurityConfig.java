@@ -57,7 +57,7 @@ public class SecurityConfig {
 								"/h2-console/**"
 						).permitAll()
 						.requestMatchers("/api/v1/batch/**").hasRole("ADMIN")
-						.requestMatchers("/api/v1/movements/**", "/api/v1/accounts/**", "/v1/accounts/**")
+						.requestMatchers("/api/v1/movements/**", "/api/v1/accounts/**", "/v1/accounts/**", "/v1/transfers/**")
 						.hasAnyRole("USER", "ADMIN")
 						.anyRequest().authenticated())
 				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

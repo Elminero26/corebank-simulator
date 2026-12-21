@@ -68,6 +68,10 @@ public enum ErrorCode {
 			HttpStatus.valueOf(422),
 			"Fondos insuficientes para ejecutar el movimiento"
 	),
+	APX_SAME_ACCOUNT_TRANSFER(
+			HttpStatus.valueOf(422),
+			"La cuenta origen y la cuenta destino no pueden ser la misma"
+	),
 	APX_CONCURRENCY_CONFLICT(
 			HttpStatus.CONFLICT,
 			"Conflicto de concurrencia al actualizar la cuenta; reintente la operación"
