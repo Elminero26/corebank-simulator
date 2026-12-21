@@ -12,14 +12,17 @@ import com.experis.demo.apx.entity.AccountEntity;
 import com.experis.demo.apx.entity.AccountStatus;
 import com.experis.demo.apx.repository.AccountRepository;
 import com.experis.demo.apx.repository.MovementRepository;
+import com.experis.demo.aso.security.JwtService;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -45,10 +48,15 @@ class MovementAsoContractIntegrationTest {
 	@Autowired
 	private MovementRepository movementRepository;
 
+	@Autowired
+	private JwtService jwtService;
+
+	private String userBearerToken;
+
 	@BeforeEach
 	void setUpAccounts() {
 		movementRepository.deleteAll();
-		accountRepository.deleteAllById(java.util.List.of(TEST_ACCOUNT_EUR, BLOCKED_ACCOUNT));
+		accountRepository.deleteAllById(List.of(TEST_ACCOUNT_EUR, BLOCKED_ACCOUNT));
 		accountRepository.flush();
 
 		OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -68,6 +76,7 @@ class MovementAsoContractIntegrationTest {
 				AccountStatus.BLOCKED,
 				now
 		));
+		userBearerToken = "Bearer " + jwtService.generateToken("user", List.of("ROLE_USER"));
 	}
 
 	@Test
@@ -85,6 +94,7 @@ class MovementAsoContractIntegrationTest {
 				""".formatted(TEST_ACCOUNT_EUR);
 
 		MvcResult creditResult = mockMvc.perform(post("/api/v1/movements")
+						.header(HttpHeaders.AUTHORIZATION, userBearerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(creditPayload))
 				.andExpect(status().isCreated())
@@ -110,23 +120,27 @@ class MovementAsoContractIntegrationTest {
 				""".formatted(TEST_ACCOUNT_EUR);
 
 		mockMvc.perform(post("/api/v1/movements")
+						.header(HttpHeaders.AUTHORIZATION, userBearerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(debitPayload))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.balanceAfter").value(1050.00))
 				.andExpect(jsonPath("$.status").value("POSTED"));
 
-		mockMvc.perform(get("/api/v1/accounts/{accountNumber}", TEST_ACCOUNT_EUR))
+		mockMvc.perform(get("/api/v1/accounts/{accountNumber}", TEST_ACCOUNT_EUR)
+						.header(HttpHeaders.AUTHORIZATION, userBearerToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.balance").value(1050.00))
 				.andExpect(jsonPath("$.currency").value("EUR"));
 
-		mockMvc.perform(get("/api/v1/movements/{movementId}", creditId))
+		mockMvc.perform(get("/api/v1/movements/{movementId}", creditId)
+						.header(HttpHeaders.AUTHORIZATION, userBearerToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.movementId").value(creditId))
 				.andExpect(jsonPath("$.balanceAfter").value(1250.50));
 
 		mockMvc.perform(get("/api/v1/movements")
+						.header(HttpHeaders.AUTHORIZATION, userBearerToken)
 						.param("accountNumber", TEST_ACCOUNT_EUR)
 						.param("movementType", "CREDIT")
 						.param("status", "POSTED"))
@@ -150,17 +164,21 @@ class MovementAsoContractIntegrationTest {
 				""".formatted(TEST_ACCOUNT_EUR);
 
 		mockMvc.perform(post("/api/v1/movements")
+						.header(HttpHeaders.AUTHORIZATION, userBearerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(debitPayload))
 				.andExpect(status().is(422))
 				.andExpect(jsonPath("$.code").value("APX_INSUFFICIENT_FUNDS"))
 				.andExpect(jsonPath("$.status").value(422));
 
-		mockMvc.perform(get("/api/v1/accounts/{accountNumber}", TEST_ACCOUNT_EUR))
+		mockMvc.perform(get("/api/v1/accounts/{accountNumber}", TEST_ACCOUNT_EUR)
+						.header(HttpHeaders.AUTHORIZATION, userBearerToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.balance").value(1000.00));
 
-		mockMvc.perform(get("/api/v1/movements").param("accountNumber", TEST_ACCOUNT_EUR))
+		mockMvc.perform(get("/api/v1/movements")
+						.header(HttpHeaders.AUTHORIZATION, userBearerToken)
+						.param("accountNumber", TEST_ACCOUNT_EUR))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.total").value(0));
 	}
@@ -180,6 +198,7 @@ class MovementAsoContractIntegrationTest {
 				""".formatted(BLOCKED_ACCOUNT);
 
 		mockMvc.perform(post("/api/v1/movements")
+						.header(HttpHeaders.AUTHORIZATION, userBearerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(blockedPayload))
 				.andExpect(status().is(422))
@@ -198,6 +217,7 @@ class MovementAsoContractIntegrationTest {
 				""".formatted(TEST_ACCOUNT_EUR);
 
 		mockMvc.perform(post("/api/v1/movements")
+						.header(HttpHeaders.AUTHORIZATION, userBearerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(currencyMismatchPayload))
 				.andExpect(status().is(422))
@@ -205,10 +225,11 @@ class MovementAsoContractIntegrationTest {
 	}
 
 	@Test
-	void shouldExposeOpenApiContractWithMovementsAndAccountsEndpoints() throws Exception {
+	void shouldExposeOpenApiContractWithAuthMovementsAccountsAndBatchEndpoints() throws Exception {
 		mockMvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.info.title").value("Corebank Simulator - Capa ASO / APX / LRBA"))
+				.andExpect(jsonPath("$.paths['/v1/auth/login'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/movements'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/movements'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/movements/{movementId}'].get").exists())
@@ -217,6 +238,7 @@ class MovementAsoContractIntegrationTest {
 				.andExpect(jsonPath("$.paths['/api/v1/batch/reconciliation/run'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/batch/reconciliation/{jobExecutionId}'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/batch/reconciliation/{jobExecutionId}/error-report'].get").exists())
+				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
 				.andExpect(jsonPath("$.components.schemas.CreateMovementRequest.required", containsInAnyOrder(
 						"accountNumber",
 						"movementType",

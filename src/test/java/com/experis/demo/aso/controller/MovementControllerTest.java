@@ -19,6 +19,7 @@ import com.experis.demo.aso.dto.MovementResponse;
 import com.experis.demo.aso.dto.MovementStatus;
 import com.experis.demo.aso.dto.MovementType;
 import com.experis.demo.aso.exception.MovementNotFoundException;
+import com.experis.demo.aso.security.JwtService;
 import com.experis.demo.aso.service.MovementService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -27,12 +28,14 @@ import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(MovementController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class MovementControllerTest {
 
 	@Autowired
@@ -40,6 +43,9 @@ class MovementControllerTest {
 
 	@MockitoBean
 	private MovementService movementService;
+
+	@MockitoBean
+	private JwtService jwtService;
 
 	@Test
 	void createMovementShouldReturnCreatedWhenPayloadIsValid() throws Exception {

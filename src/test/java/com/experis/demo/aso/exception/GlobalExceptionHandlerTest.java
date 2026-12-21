@@ -17,9 +17,11 @@ import com.experis.demo.apx.exception.AccountInactiveException;
 import com.experis.demo.apx.exception.CurrencyMismatchException;
 import com.experis.demo.aso.controller.MovementController;
 import com.experis.demo.aso.dto.CreateMovementRequest;
+import com.experis.demo.aso.security.JwtService;
 import com.experis.demo.aso.service.MovementService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -28,6 +30,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(MovementController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class GlobalExceptionHandlerTest {
 
 	private static final String VALID_PAYLOAD = """
@@ -47,6 +50,9 @@ class GlobalExceptionHandlerTest {
 
 	@MockitoBean
 	private MovementService movementService;
+
+	@MockitoBean
+	private JwtService jwtService;
 
 	@Test
 	void shouldReturnDetailedEnumValuesWhenJsonEnumIsInvalid() throws Exception {

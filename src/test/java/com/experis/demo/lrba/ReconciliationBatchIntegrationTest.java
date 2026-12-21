@@ -16,6 +16,7 @@ import com.experis.demo.apx.entity.AccountEntity;
 import com.experis.demo.apx.entity.AccountStatus;
 import com.experis.demo.apx.repository.AccountRepository;
 import com.experis.demo.apx.repository.MovementRepository;
+import com.experis.demo.aso.security.JwtService;
 import com.experis.demo.lrba.repository.ReconciliationRecordRepository;
 import com.experis.demo.lrba.service.ErrorReportService;
 import java.math.BigDecimal;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
@@ -56,6 +58,11 @@ class ReconciliationBatchIntegrationTest {
 	@Autowired
 	private ErrorReportService errorReportService;
 
+	@Autowired
+	private JwtService jwtService;
+
+	private String adminBearerToken;
+
 	@BeforeEach
 	void resetDatabase() {
 		reconciliationRecordRepository.deleteAll();
@@ -70,12 +77,13 @@ class ReconciliationBatchIntegrationTest {
 				new AccountEntity("ES1021000418450200099999", "Bloqueada", "EUR", new BigDecimal("500.00"), AccountStatus.BLOCKED, now),
 				new AccountEntity("US64SVBKUS6S3300958879", "Cuenta USD", "USD", new BigDecimal("2500.00"), AccountStatus.ACTIVE, now)
 		));
+		adminBearerToken = "Bearer " + jwtService.generateToken("admin", List.of("ROLE_ADMIN", "ROLE_USER"));
 	}
 
 	@Test
 	void shouldSkipCorruptRecordsGenerateErrorReportAndBeIdempotentAcrossRuns() throws Exception {
-		// 1ª ejecución: 14 líneas -> 2 corruptas saltadas (1 READ + 1 PROCESS), 7 conciliadas, 1 duplicada intra-CSV, 4 rechazos APX
-		MvcResult firstRun = mockMvc.perform(post("/api/v1/batch/reconciliation/run"))
+		MvcResult firstRun = mockMvc.perform(post("/api/v1/batch/reconciliation/run")
+						.header(HttpHeaders.AUTHORIZATION, adminBearerToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("COMPLETED"))
 				.andExpect(jsonPath("$.skipCount").value(2))
@@ -89,7 +97,6 @@ class ReconciliationBatchIntegrationTest {
 		JsonNode firstSummary = objectMapper.readTree(firstRun.getResponse().getContentAsString());
 		long firstExecutionId = firstSummary.get("jobExecutionId").asLong();
 
-		// Verificamos saldos exactos en BBDD tras la 1ª ejecución
 		assertThat(accountRepository.findById("ES9121000418450200051332").orElseThrow().getBalance())
 				.isEqualByComparingTo("1099.50");
 		assertThat(accountRepository.findById("ES7921000813610123456789").orElseThrow().getBalance())
@@ -99,7 +106,6 @@ class ReconciliationBatchIntegrationTest {
 		assertThat(accountRepository.findById("ES1021000418450200099999").orElseThrow().getBalance())
 				.isEqualByComparingTo("500.00");
 
-		// Verificamos que el fichero físico error_report.csv se generó en disco
 		Path latestReport = errorReportService.getLatestReportPath();
 		assertThat(Files.exists(latestReport)).isTrue();
 		String diskCsv = Files.readString(latestReport);
@@ -112,8 +118,8 @@ class ReconciliationBatchIntegrationTest {
 				.contains("BUSINESS_REJECTED")
 				.contains("APX_INSUFFICIENT_FUNDS");
 
-		// Verificamos la descarga del CSV vía endpoint ASO
-		mockMvc.perform(get("/api/v1/batch/reconciliation/{jobExecutionId}/error-report", firstExecutionId))
+		mockMvc.perform(get("/api/v1/batch/reconciliation/{jobExecutionId}/error-report", firstExecutionId)
+						.header(HttpHeaders.AUTHORIZATION, adminBearerToken))
 				.andExpect(status().isOk())
 				.andExpect(content().contentType("text/csv;charset=UTF-8"))
 				.andExpect(header().string("Content-Disposition", containsString("error_report.csv")))
@@ -121,15 +127,15 @@ class ReconciliationBatchIntegrationTest {
 				.andExpect(content().string(containsString("SKIP_PROCESS")))
 				.andExpect(content().string(containsString("BUSINESS_REJECTED")));
 
-		// Consulta de detalle de auditoría (14 registros totales: 12 escritos + 2 corruptos saltados)
-		mockMvc.perform(get("/api/v1/batch/reconciliation/{jobExecutionId}", firstExecutionId))
+		mockMvc.perform(get("/api/v1/batch/reconciliation/{jobExecutionId}", firstExecutionId)
+						.header(HttpHeaders.AUTHORIZATION, adminBearerToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.summary.jobExecutionId").value(firstExecutionId))
 				.andExpect(jsonPath("$.summary.skipCount").value(2))
 				.andExpect(jsonPath("$.records", hasSize(14)));
 
-		// 2ª ejecución con el mismo CSV: idempotencia total (0 conciliadas, 8 duplicadas, 2 corruptas saltadas)
-		mockMvc.perform(post("/api/v1/batch/reconciliation/run"))
+		mockMvc.perform(post("/api/v1/batch/reconciliation/run")
+						.header(HttpHeaders.AUTHORIZATION, adminBearerToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("COMPLETED"))
 				.andExpect(jsonPath("$.skipCount").value(2))
@@ -137,7 +143,6 @@ class ReconciliationBatchIntegrationTest {
 				.andExpect(jsonPath("$.duplicateCount").value(8))
 				.andExpect(jsonPath("$.rejectedCount").value(6));
 
-		// Saldos sin cambios tras re-ejecución
 		assertThat(accountRepository.findById("ES9121000418450200051332").orElseThrow().getBalance())
 				.isEqualByComparingTo("1099.50");
 		assertThat(accountRepository.findById("ES7921000813610123456789").orElseThrow().getBalance())
@@ -149,6 +154,7 @@ class ReconciliationBatchIntegrationTest {
 	@Test
 	void shouldFailJobWhenCorruptRecordsExceedSkipLimitAndStillGenerateErrorReport() throws Exception {
 		MvcResult failedRun = mockMvc.perform(post("/api/v1/batch/reconciliation/run")
+						.header(HttpHeaders.AUTHORIZATION, adminBearerToken)
 						.param("inputResource", "classpath:batch/reconciliation-exceed-skip-limit.csv"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("FAILED"))
@@ -159,7 +165,8 @@ class ReconciliationBatchIntegrationTest {
 		long failedExecutionId = objectMapper.readTree(failedRun.getResponse().getContentAsString())
 				.get("jobExecutionId").asLong();
 
-		mockMvc.perform(get("/api/v1/batch/reconciliation/{jobExecutionId}/error-report", failedExecutionId))
+		mockMvc.perform(get("/api/v1/batch/reconciliation/{jobExecutionId}/error-report", failedExecutionId)
+						.header(HttpHeaders.AUTHORIZATION, adminBearerToken))
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("SKIP_READ")));
 	}
@@ -167,6 +174,7 @@ class ReconciliationBatchIntegrationTest {
 	@Test
 	void shouldReturn400WhenCsvResourceDoesNotExist() throws Exception {
 		mockMvc.perform(post("/api/v1/batch/reconciliation/run")
+						.header(HttpHeaders.AUTHORIZATION, adminBearerToken)
 						.param("inputResource", "classpath:batch/no-existe.csv"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("LRBA_INVALID_BATCH_INPUT"));
@@ -174,11 +182,13 @@ class ReconciliationBatchIntegrationTest {
 
 	@Test
 	void shouldReturn404WhenJobExecutionDoesNotExist() throws Exception {
-		mockMvc.perform(get("/api/v1/batch/reconciliation/999999"))
+		mockMvc.perform(get("/api/v1/batch/reconciliation/999999")
+						.header(HttpHeaders.AUTHORIZATION, adminBearerToken))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("LRBA_JOB_EXECUTION_NOT_FOUND"));
 
-		mockMvc.perform(get("/api/v1/batch/reconciliation/999999/error-report"))
+		mockMvc.perform(get("/api/v1/batch/reconciliation/999999/error-report")
+						.header(HttpHeaders.AUTHORIZATION, adminBearerToken))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("LRBA_JOB_EXECUTION_NOT_FOUND"));
 	}

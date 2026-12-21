@@ -36,6 +36,18 @@ public enum ErrorCode {
 			HttpStatus.UNSUPPORTED_MEDIA_TYPE,
 			"Tipo de contenido (Content-Type) no soportado"
 	),
+	ASO_UNAUTHORIZED(
+			HttpStatus.UNAUTHORIZED,
+			"Autenticación requerida: proporcione un token JWT válido en la cabecera Authorization"
+	),
+	ASO_INVALID_CREDENTIALS(
+			HttpStatus.UNAUTHORIZED,
+			"Credenciales inválidas: usuario o contraseña incorrectos"
+	),
+	ASO_FORBIDDEN(
+			HttpStatus.FORBIDDEN,
+			"Acceso denegado: no dispone del rol requerido para ejecutar esta operación"
+	),
 	ASO_INTERNAL_ERROR(
 			HttpStatus.INTERNAL_SERVER_ERROR,
 			"Error interno al procesar la solicitud en la Capa ASO/APX"

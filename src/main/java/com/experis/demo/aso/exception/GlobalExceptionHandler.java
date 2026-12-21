@@ -25,6 +25,8 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -248,6 +250,22 @@ public class GlobalExceptionHandler {
 			HttpServletRequest request
 	) {
 		return buildError(ErrorCode.LRBA_JOB_EXECUTION_ERROR, null, request, List.of(), ex);
+	}
+
+	@ExceptionHandler(AuthenticationException.class)
+	public ResponseEntity<ErrorResponse> handleAuthenticationException(
+			AuthenticationException ex,
+			HttpServletRequest request
+	) {
+		return buildError(ErrorCode.ASO_INVALID_CREDENTIALS, null, request, List.of(), ex);
+	}
+
+	@ExceptionHandler(AccessDeniedException.class)
+	public ResponseEntity<ErrorResponse> handleAccessDeniedException(
+			AccessDeniedException ex,
+			HttpServletRequest request
+	) {
+		return buildError(ErrorCode.ASO_FORBIDDEN, null, request, List.of(), ex);
 	}
 
 	@ExceptionHandler(Exception.class)
